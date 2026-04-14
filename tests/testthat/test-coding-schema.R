@@ -36,3 +36,61 @@ test_that("validate_coding fails for missing columns", {
   df <- data.frame(x = 1)
   expect_error(validate_coding(df))
 })
+
+test_that("validate_coding rejects invalid creator_type", {
+  df <- dplyr::tibble(
+    video_id = "v1", coder_id = "c1",
+    creator_type = "invalid_type",
+    content_type = "educational",
+    attitude = "positive",
+    mdiscern_score = 3L
+  )
+  expect_error(validate_coding(df))
+})
+
+test_that("validate_coding rejects invalid attitude", {
+  df <- dplyr::tibble(
+    video_id = "v1", coder_id = "c1",
+    creator_type = "patient",
+    content_type = "educational",
+    attitude = "happy",
+    mdiscern_score = 3L
+  )
+  expect_error(validate_coding(df))
+})
+
+test_that("validate_coding rejects out-of-range mDISCERN", {
+  df <- dplyr::tibble(
+    video_id = "v1", coder_id = "c1",
+    creator_type = "patient",
+    content_type = "educational",
+    attitude = "positive",
+    mdiscern_score = 99L
+  )
+  expect_error(validate_coding(df))
+})
+
+test_that("validate_coding passes with valid non-NA values", {
+  df <- dplyr::tibble(
+    video_id = "v1", coder_id = "c1",
+    creator_type = "healthcare_professional",
+    content_type = "testimonial",
+    attitude = "mixed",
+    mdiscern_score = 4L
+  )
+  expect_true(validate_coding(df))
+})
+
+test_that("create_coding_template has factor levels", {
+  template <- create_coding_template("v1")
+  expect_s3_class(template$creator_type, "factor")
+  expect_equal(levels(template$creator_type), CREATOR_TYPES)
+  expect_s3_class(template$attitude, "factor")
+  expect_equal(levels(template$attitude), ATTITUDES)
+})
+
+test_that("PLATFORMS constant is defined correctly", {
+  expect_equal(PLATFORMS, c("tiktok", "instagram"))
+  expect_type(PLATFORMS, "character")
+  expect_length(PLATFORMS, 2)
+})
