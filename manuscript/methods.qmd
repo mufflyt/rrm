@@ -1,0 +1,173 @@
+---
+title: "Materials and Methods"
+format:
+  docx: default
+  html:
+    embed-resources: true
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+
+# Source all package functions
+for (f in list.files(here::here("R"), pattern = "[.]R$", full.names = TRUE)) {
+  source(f)
+}
+
+library(dplyr)
+library(readr)
+
+# ---- Load data ----
+videos <- read_csv(here::here("data", "processed", "videos_final.csv"),
+                   show_col_types = FALSE)
+
+comments <- read_csv(here::here("data", "processed", "comments_with_sentiment.csv"),
+                     show_col_types = FALSE)
+
+coding_c1 <- read_csv(here::here("data", "coded", "coder_1_coding.csv"),
+                       show_col_types = FALSE)
+coding_c2 <- read_csv(here::here("data", "coded", "coder_2_coding.csv"),
+                       show_col_types = FALSE)
+coding <- bind_rows(coding_c1, coding_c2)
+
+icr <- read_csv(here::here("data", "exports", "intercoder_reliability.csv"),
+                show_col_types = FALSE)
+
+# ---- Compute summary values for inline code ----
+
+# Sample sizes
+n_total     <- nrow(videos)
+n_tiktok    <- sum(videos$platform == "tiktok", na.rm = TRUE)
+n_instagram <- sum(videos$platform == "instagram", na.rm = TRUE)
+n_comments  <- nrow(comments)
+n_coders    <- length(unique(coding$coder_id))
+n_coded     <- length(unique(coding$video_id))
+
+# Hashtags and keywords
+n_hashtags <- length(HASHTAGS)
+n_keywords <- length(KEYWORDS)
+
+# Formatted hashtag examples (first 4)
+hashtag_examples <- paste0("#", HASHTAGS[1:4])
+hashtag_str      <- paste(hashtag_examples[1:3], collapse = ", ")
+hashtag_str      <- paste0(hashtag_str, ", and ", hashtag_examples[4])
+
+# Date range
+date_min <- format(min(videos$create_time, na.rm = TRUE), "%B %Y")
+date_max <- format(max(videos$create_time, na.rm = TRUE), "%B %Y")
+
+# Comments per video
+cpv            <- comments |> count(video_id) |> pull(n)
+median_cpv     <- median(cpv)
+range_cpv_low  <- min(cpv)
+range_cpv_high <- max(cpv)
+
+# Coding schema counts
+n_creator_types    <- length(CREATOR_TYPES)
+n_content_types    <- length(CONTENT_TYPES)
+n_attitudes        <- length(ATTITUDES)
+n_visual_elements  <- length(VISUAL_ELEMENTS)
+mdiscern_min       <- min(MDISCERN_LEVELS)
+mdiscern_max       <- max(MDISCERN_LEVELS)
+
+# ICR
+n_icr_variables <- nrow(icr)
+icr_kappa_att   <- round(icr$cohens_kappa[icr$variable == "attitude"], 2)
+icr_kappa_ct    <- round(icr$cohens_kappa[icr$variable == "creator_type"], 2)
+icr_kappa_cont  <- round(icr$cohens_kappa[icr$variable == "content_type"], 2)
+icr_kappa_md    <- round(icr$cohens_kappa[icr$variable == "mdiscern_score"], 2)
+interp_att      <- icr$kappa_interpretation[icr$variable == "attitude"]
+interp_ct       <- icr$kappa_interpretation[icr$variable == "creator_type"]
+
+# Sentiment agreement
+agreement_pct <- round(mean(comments$sentiment_agree, na.rm = TRUE) * 100, 1)
+
+# Platform API versions
+tiktok_api   <- "TikTok Research API v2"
+instagram_api <- "Instagram Graph API v19.0"
+
+# Format a p-value
+format_p <- function(p) {
+  if (is.null(p) || is.na(p)) return("N/A")
+  if (p < 0.001) return("*p* < .001")
+  if (p < 0.01)  return(sprintf("*p* = %.3f", p))
+  if (p < 0.05)  return(sprintf("*p* = %.3f", p))
+  sprintf("*p* = %.2f", p)
+}
+```
+
+## Study Design
+
+We conducted a cross-sectional content analysis of publicly available posts about restorative reproductive medicine (RRM) on TikTok and Instagram.
+The study examined content from `r date_min` through `r date_max`.
+This study was IRB-approved.
+
+## Search Strategy
+
+We developed a search strategy using `r n_hashtags` hashtags and `r n_keywords` keyword phrases related to RRM, NaProTechnology, and the Creighton Model FertilityCare System.
+Hashtags included `r hashtag_str`, among others.
+On TikTok, both hashtag and keyword queries were submitted via the `r tiktok_api`.
+Because the TikTok Research API limits queries to 30-day windows, the full study period was automatically partitioned into consecutive 30-day intervals, and results were aggregated across all windows.
+On Instagram, hashtag searches were conducted via the `r instagram_api` top-media endpoint, and results were filtered to the study date range post-hoc.
+A maximum of `r MAX_VIDEOS_PER_PLATFORM` posts per platform were eligible for inclusion.
+
+## Sample Selection
+
+Posts were ranked by a composite engagement score defined as the sum of likes, comments, and shares (TikTok) or the sum of likes and comments (Instagram, where share counts are unavailable).
+The top `r MAX_VIDEOS_PER_PLATFORM` posts per platform by engagement were retained.
+Duplicate posts were removed based on unique post identifiers before ranking.
+The final analytic sample comprised `r n_total` posts (`r n_tiktok` TikTok videos, `r n_instagram` Instagram posts).
+
+## Comment Collection
+
+For each post, up to `r MAX_COMMENTS_PER_VIDEO` top-level comments were collected, ranked by like count in descending order.
+On TikTok, reply threads were identified via a parent-comment identifier field; on Instagram, only top-level comments were available from the basic comments endpoint.
+A total of `r format(n_comments, big.mark = ",")` comments were collected (median `r median_cpv` per video; range `r range_cpv_low`--`r range_cpv_high`).
+
+## Text Preprocessing
+
+All comment text underwent a standardized normalization pipeline prior to analysis: conversion to lowercase, removal of URLs, removal of @-mentions and #-hashtags, and collapsing of excess whitespace.
+The cleaned text was stored in a `text_clean` field and used for all downstream sentiment analyses.
+
+## Sentiment Analysis
+
+Sentiment was assessed using a dual-method approach.
+The primary method used the syuzhet lexicon via the `syuzhet` R package, which returns a continuous compound score for each comment.
+The secondary method used the `sentimentr` R package, which applies a valence-shifting algorithm that accounts for negators, amplifiers, and de-amplifiers at the sentence level.
+For both methods, comments were classified as positive (score > 0.1), negative (score < --0.1), or neutral (score between --0.1 and 0.1).
+Inter-method agreement was computed as the proportion of comments receiving concordant classifications; the two methods agreed on `r agreement_pct`% of comments.
+Sentiment scores were aggregated to the video level by computing the mean, standard deviation, and proportion positive/negative/neutral per video.
+
+## Content Coding
+
+`r n_coders` independent coders performed manual content analysis of all `r n_coded` posts using a standardized coding schema.
+Each post was coded on the following variables:
+
+1. **Creator type** (`r n_creator_types` categories): `r paste(gsub("_", " ", CREATOR_TYPES), collapse = ", ")`.
+2. **Content type** (`r n_content_types` categories): `r paste(gsub("_", " ", CONTENT_TYPES), collapse = ", ")`.
+3. **Attitude toward RRM** (`r n_attitudes` categories): `r paste(ATTITUDES, collapse = ", ")`.
+4. **Visual elements** (`r n_visual_elements` options, multi-select): `r paste(gsub("_", " ", VISUAL_ELEMENTS), collapse = ", ")`.
+5. **Modified DISCERN (mDISCERN) information quality score**: an integer scale from `r mdiscern_min` (`r MDISCERN_LABELS[1]`) to `r mdiscern_max` (`r MDISCERN_LABELS[mdiscern_max]`).
+
+Coders were trained on the schema and independently coded all posts via a purpose-built data entry application.
+Disagreements were resolved by designating the first coder's ratings as the consensus for primary analyses.
+
+## Inter-Coder Reliability
+
+Inter-coder reliability (ICR) was assessed for `r n_icr_variables` coded variables using Cohen's kappa for two raters.
+Kappa values were interpreted according to the Landis and Koch framework: < 0.00 poor, 0.00--0.20 slight, 0.21--0.40 fair, 0.41--0.60 moderate, 0.61--0.80 substantial, and 0.81--1.00 almost perfect.
+Krippendorff's alpha was computed as a supplementary measure, with nominal level for categorical variables and ordinal level for mDISCERN scores.
+Cohen's kappa was `r icr_kappa_att` (`r interp_att`) for attitude toward RRM, `r icr_kappa_ct` (`r interp_ct`) for creator type, `r icr_kappa_cont` for content type, and `r icr_kappa_md` for mDISCERN score.
+
+## Statistical Analysis
+
+Descriptive statistics (mean, standard deviation, median, interquartile range) were computed for all engagement metrics (view count, like count, comment count, share count) and for mDISCERN scores.
+Platform comparisons for continuous variables were conducted using the Welch two-sample *t*-test and the Mann--Whitney U test (Wilcoxon rank-sum), as engagement data were expected to be non-normally distributed.
+Chi-square tests of independence with simulated *p*-values (to accommodate sparse cells) were used to assess associations between categorical variables (attitude and platform; creator type and platform).
+One-way analysis of variance (ANOVA) and the Kruskal--Wallis test were used to compare engagement across content types.
+Logistic regression was used to model the probability of a positive attitude toward RRM as a function of platform, creator type, and mDISCERN score; odds ratios with 95% confidence intervals were computed from the exponentiated coefficients.
+All analyses were conducted in R (version `r paste0(R.version$major, ".", R.version$minor)`) with a two-sided significance level of 0.05.
