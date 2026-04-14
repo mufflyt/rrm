@@ -1,0 +1,39 @@
+# R
+.Rhistory
+.Rdata
+.RData
+.Ruserdata
+.Rproj.user/
+*.Rproj.user
+
+# renv
+renv/library/
+renv/staging/
+renv/sandbox/
+
+# Environment variables
+.env
+
+# Data files (keep structure, ignore contents)
+data/raw/**/*.json
+data/raw/**/*.rds
+data/processed/**/*.csv
+data/processed/**/*.rds
+data/coded/**/*.csv
+data/coded/**/*.json
+data/coded/**/*.rds
+data/exports/**/*.xlsx
+data/exports/**/*.csv
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Rendered output
+*.html
+*.pdf
+!notebooks/*.qmd

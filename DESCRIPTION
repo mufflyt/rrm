@@ -1,0 +1,41 @@
+Package: rrm
+Title: Restorative Reproductive Medicine Social Media Research
+Version: 0.1.0
+Description: Academic research project analyzing Restorative Reproductive Medicine
+    (RRM) content on TikTok and Instagram. Supports an IRB-approved study examining
+    how RRM is portrayed on social media, its engagement patterns, and audience
+    sentiment.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.1
+Imports:
+    httr2,
+    jsonlite,
+    dplyr,
+    tidyr,
+    readr,
+    purrr,
+    stringr,
+    lubridate,
+    glue,
+    dotenv,
+    syuzhet,
+    sentimentr,
+    irr,
+    krippendorffsalpha,
+    ggplot2,
+    patchwork,
+    scales,
+    writexl,
+    openxlsx,
+    shiny,
+    DT,
+    cli,
+    rlang
+Suggests:
+    testthat (>= 3.0.0),
+    httptest2,
+    withr,
+    quarto
+Config/testthat/edition: 3
